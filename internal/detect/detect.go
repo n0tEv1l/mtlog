@@ -6,6 +6,7 @@ package detect
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -77,6 +78,16 @@ func times(evs []events.Event) []time.Time {
 
 // Run: hist — события до периода (для нормы), win — анализируемый период. Оба по возрастанию времени.
 func Run(hist, win []events.Event, loc *time.Location) []Alert {
+	return run(hist, win, nil, loc)
+}
+
+// RunWithCrit — то же, но дополнительно по критическим строкам журнала
+// (перезагрузки, падение интерфейсов, остановка HotSpot и т.п.).
+func RunWithCrit(hist, win []events.Event, crit []events.CritLine, loc *time.Location) []Alert {
+	return run(hist, win, crit, loc)
+}
+
+func run(hist, win []events.Event, crit []events.CritLine, loc *time.Location) []Alert {
 	if loc == nil {
 		loc = time.Local
 	}
@@ -298,6 +309,9 @@ func Run(hist, win []events.Event, loc *time.Location) []Alert {
 			EventIDs: ids(es, 8)})
 	}
 
+	// --- критичные строки журнала: перезагрузки, падение интерфейсов, остановка HotSpot
+	out = append(out, critAlerts(win, crit, loc)...)
+
 	rank := map[string]int{"high": 3, "medium": 2, "low": 1}
 	sort.SliceStable(out, func(i, j int) bool {
 		if rank[out[i].Severity] != rank[out[j].Severity] {
@@ -306,4 +320,107 @@ func Run(hist, win []events.Event, loc *time.Location) []Alert {
 		return out[i].TS.After(out[j].TS)
 	})
 	return out
+}
+
+// ---------- детекторы по критическим строкам журнала ----------
+
+type critRule struct {
+	kind, sev, title string
+	pat              *regexp.Regexp
+	neg              *regexp.Regexp // если совпало — правило не срабатывает
+}
+
+var critRules []critRule
+
+func mkCrit(kind, sev, title, pat string, neg ...string) {
+	r := critRule{kind: kind, sev: sev, title: title, pat: regexp.MustCompile(`(?i)` + pat)}
+	if len(neg) > 0 {
+		r.neg = regexp.MustCompile(`(?i)` + strings.Join(neg, "|"))
+	}
+	critRules = append(critRules, r)
+}
+
+func init() {
+	mkCrit("device_reboot", "high", "Перезагрузка устройства",
+		`system started after unexpected reboot|routerboot|mikrotik is starting|version booting`)
+	mkCrit("hotspot_down", "high", "HotSpot остановлен или выключен",
+		`hotspot.*(stopped|disabled|closed|removed)|hotspot server .* (stopped|disabled)`,
+		`started|enabled|listening`)
+	mkCrit("interface_down", "medium", "Интерфейс упал / линия потеряна",
+		`interface .* (changed to state down|lost link)|(\beht?er[0-9./]+\b|wlan[0-9./]+|sfp[0-9./]+).* (link down|no longer exists)|watchdog.*timeout`)
+	mkCrit("log_service_stopped", "high", "Отключена отправка журналов (syslog)",
+		`(remote logging|syslog).*(stopped|failed|error|unreachable)|could not send.*log`)
+	mkCrit("auth_server_down", "medium", "Сервер авторизации недоступен",
+		`(radius|eap).*(timeout|no response|unreachable|failure)`)
+	mkCrit("clock_change", "medium", "Сдвиг системного времени",
+		`time .* (jumped|changed)|clock was set`)
+	mkCrit("factory_reset", "high", "Признаки сброса конфигурации",
+		`configuration (was )?reset|factory(default)? configuration`)
+	mkCrit("critical_error", "medium", "Критическая ошибка системы",
+		`out of memory|disk (is )?(full|error)|filesystem.*corrupt|kernel panic`)
+}
+
+// critAlerts группирует совпадения правил по устройству (серия за 10 минут = одно оповещение).
+func critAlerts(win []events.Event, crit []events.CritLine, loc *time.Location) []Alert {
+	if len(crit) == 0 {
+		return nil
+	}
+	var out []Alert
+	for _, r := range critRules {
+		type grp struct {
+			dev   string
+			lines []events.CritLine
+		}
+		byDev := map[string][]events.CritLine{}
+		for _, c := range crit {
+			msg := c.Msg + " " + c.Raw
+			if !r.pat.MatchString(msg) || (r.neg != nil && r.neg.MatchString(msg)) {
+				continue
+			}
+			byDev[c.Device] = append(byDev[c.Device], c)
+		}
+		for dev, list := range byDev {
+			sort.SliceStable(list, func(i, j int) bool { return list[i].TS.Before(list[j].TS) })
+			for i := 0; i < len(list); {
+				j := i
+				for j+1 < len(list) && list[j+1].TS.Sub(list[i].TS) <= 10*time.Minute {
+					j++
+				}
+				part := list[i : j+1]
+				last := part[len(part)-1]
+				sev := r.sev
+				detail := cutStr(last.Msg, 200)
+				if len(part) > 1 {
+					detail = fmt.Sprintf("%d похожих записей за %s. Последняя: %s",
+						len(part), last.TS.Sub(part[0].TS).Round(time.Second), detail)
+				}
+				a := Alert{Kind: r.kind, Severity: sev, Device: dev, TS: last.TS, Title: r.title, Detail: detail}
+				// связываем с действиями администраторов незадолго до события:
+				// кто мог перезагрузить/выключить hotspot вручную
+				from := part[0].TS.Add(-30 * time.Minute)
+				for _, e := range win {
+					if e.Device == dev && !e.TS.Before(from) && !e.TS.After(last.TS.Add(time.Minute)) &&
+						(e.Kind == events.KindChange || e.Kind == events.KindLogin || e.Kind == events.KindFailure) {
+						if len(a.EventIDs) < 4 {
+							a.EventIDs = append(a.EventIDs, e.ID)
+						}
+						if e.Kind == events.KindChange && !strings.Contains(a.Detail, "команда") {
+							a.Detail += " | рядом была команда: " + cutStr(e.Cmd, 120)
+						}
+					}
+				}
+				out = append(out, a)
+				i = j + 1
+			}
+		}
+	}
+	return out
+}
+
+func cutStr(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return string(r)
 }
