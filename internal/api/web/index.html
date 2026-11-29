@@ -1,0 +1,1540 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mtlog: логи MikroTik</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f05a28'/%3E%3Cpath d='M4 5h8M4 8h8M4 11h5' stroke='white' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('mtlog.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* ============ тема: светлая по умолчанию, тёмная по системе или кнопкой ============ */
+:root{
+  --bg:#f1f2f4; --panel:#fff; --head:#f7f8fa; --text:#222; --muted:#6b6f76;
+  --line:#d8dadf; --line-soft:#ebecef; --hover:#f3f7fc;
+  --accent:#0063be; --accent-soft:#e5eefa; --btn:#0063be; --btn-h:#005099;
+  --ok:#2a9d5c; --off:#aab0b9; --brand:#f05a28;
+  --nav:#1f1f1f; --nav-line:#333; --nav-text:#c9ccd1; --nav-hover:#2e2e2e; --nav-on:#000;
+  --note-bg:#fff6dd; --note-line:#ecd88f;
+  --s0:#8e1b1b; --s1:#b42318; --s2:#d92d20; --s3:#e8590c; --s4:#b98300; --s5:#0e8aa8; --s6:#5c6670; --s7:#8a929c;
+  --shadow:0 4px 14px rgba(0,0,0,.16);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#16181d; --panel:#1f2228; --head:#23262d; --text:#e4e6ea; --muted:#9097a2;
+    --line:#363a42; --line-soft:#2b2e35; --hover:#262b34;
+    --accent:#5aa9ff; --accent-soft:#1d2f45; --btn:#2b78c9; --btn-h:#3688dc;
+    --ok:#4cc982; --off:#5b6270; --nav:#101114; --nav-line:#26282d; --nav-hover:#1c1e23; --nav-on:#000;
+    --note-bg:#3a321a; --note-line:#5c4f22;
+    --s0:#ff7b72; --s1:#ff6b61; --s2:#ff5d52; --s3:#ff9a52; --s4:#e6b422; --s5:#4cc3df; --s6:#9aa4b0; --s7:#7d8793;
+    --shadow:0 4px 14px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme=dark]{
+  --bg:#16181d; --panel:#1f2228; --head:#23262d; --text:#e4e6ea; --muted:#9097a2;
+  --line:#363a42; --line-soft:#2b2e35; --hover:#262b34;
+  --accent:#5aa9ff; --accent-soft:#1d2f45; --btn:#2b78c9; --btn-h:#3688dc;
+  --ok:#4cc982; --off:#5b6270; --nav:#101114; --nav-line:#26282d; --nav-hover:#1c1e23; --nav-on:#000;
+  --note-bg:#3a321a; --note-line:#5c4f22;
+  --s0:#ff7b72; --s1:#ff6b61; --s2:#ff5d52; --s3:#ff9a52; --s4:#e6b422; --s5:#4cc3df; --s6:#9aa4b0; --s7:#7d8793;
+  --shadow:0 4px 14px rgba(0,0,0,.5);
+}
+
+/* ============ база ============ */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:13px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--text)}
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
+input,select,button,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 9px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0;border-color:var(--accent)}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 12px;line-height:18px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover{background:var(--hover);border-color:color-mix(in srgb,var(--text) 28%,var(--line))}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+button.primary:hover{background:var(--btn-h);border-color:var(--btn-h)}
+button.plain{border-color:transparent;background:none;padding:4px 6px;color:var(--muted)}
+button.plain:hover{background:var(--hover);color:var(--text)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+a{color:var(--accent)}
+code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--head);border:1px solid var(--line-soft);border-radius:3px;padding:0 4px}
+h1,h2,h3{margin:0}
+.hint{color:var(--muted);font-size:12px;margin:6px 0}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ============ каркас ============ */
+#app{display:flex;flex-direction:column;height:100%;min-width:0}
+#topbar{display:flex;align-items:stretch;gap:4px;height:48px;padding:0 16px;background:var(--nav);border-bottom:1px solid var(--nav-line);flex:none}
+.brand{display:flex;align-items:center;gap:9px;margin-right:18px;color:#fff;font-size:17px;font-weight:600;letter-spacing:.01em}
+.brand svg{width:24px;height:24px}
+.tabs{display:flex;align-items:stretch}
+.tabs button{border:0;border-radius:0;background:none;color:var(--nav-text);padding:0 16px;font-size:14px;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.tabs button:hover{background:var(--nav-hover);color:#fff}
+.tabs button.on{background:var(--nav-on);color:#fff;border-bottom-color:var(--brand)}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+#topbar button.nav-btn,#authbox button{background:none;border:1px solid var(--nav-line);color:var(--nav-text);padding:4px 10px;font-size:12px}
+#topbar button.nav-btn:hover,#authbox button:hover{background:var(--nav-hover);color:#fff;border-color:#555}
+#authbox{display:flex;gap:6px;align-items:center}
+.auth-chip{color:#7ddc9b;font-size:12px;white-space:nowrap}
+
+#auth-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 20px;background:var(--note-bg);border-bottom:1px solid var(--note-line);font-size:12px;flex:none}
+#auth-note[hidden]{display:none}
+#auth-note button{padding:2px 10px;font-size:12px}
+#auth-note .x{margin-left:auto;border:0;background:none;padding:2px 4px}
+
+#toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;position:relative}
+#toolbar[hidden]{display:none}
+#toolbar #q{flex:1;min-width:220px}
+.switch{display:inline-flex;align-items:center;gap:7px;color:var(--muted);cursor:pointer;user-select:none}
+.switch input{appearance:none;-webkit-appearance:none;width:30px;height:17px;padding:0;border-radius:9px;border:1px solid var(--line);background:var(--line-soft);position:relative;cursor:pointer;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s}
+.switch input:checked{background:var(--ok);border-color:var(--ok)}
+.switch input:checked::after{transform:translateX(13px)}
+#livestate{font-size:12px;min-width:0}
+#status:empty{display:none}
+#status{padding:7px 20px;color:var(--muted);font-size:12px;min-height:30px;flex:none}
+footer{padding:6px 20px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;display:flex;gap:6px 20px;flex-wrap:wrap;flex:none}
+footer .bad{color:var(--s2);font-weight:600}
+
+/* выбор устройств: выпадающая панель, как выбор стримов в Graylog */
+#devbtn .cnt{background:var(--accent-soft);color:var(--accent);border-radius:9px;padding:0 7px;font-size:12px;font-variant-numeric:tabular-nums}
+#devpop{position:absolute;left:20px;top:100%;margin-top:4px;width:360px;max-width:calc(100vw - 40px);background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);z-index:30;display:flex;flex-direction:column;max-height:min(70vh,520px)}
+#devpop[hidden]{display:none}
+.pop-tools{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line-soft)}
+.pop-tools input{flex:1;min-width:0}
+#devlist{overflow:auto;padding:4px 6px 8px}
+.grp{display:flex;align-items:center;gap:6px;padding:10px 8px 3px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.grp:hover{color:var(--text)}
+.dev{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:3px}
+.dev:hover{background:var(--hover)}
+.dev label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;padding:2px 0}
+.dev .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--off);flex:none}
+.dot.on{background:var(--ok)}
+.dev .edit{border:0;background:none;padding:3px 5px;color:var(--muted);visibility:hidden}
+.dev:hover .edit,.dev .edit:focus-visible{visibility:visible}
+.dev .edit:hover{color:var(--text)}
+.new{font-size:11px;background:var(--s4);color:#fff;border-radius:3px;padding:0 5px}
+
+/* ============ панели и страницы ============ */
+.page{flex:1;min-height:0;overflow:auto;padding:4px 20px 24px}
+.page-head{padding:10px 0 16px}
+.page-head h1{font-size:22px;font-weight:600}
+.page-head p{margin:3px 0 0;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;min-width:0}
+.panel+.panel{margin-top:16px}
+.panel-head{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line-soft);min-height:46px}
+.panel-head h3{font-size:15px;font-weight:600}
+.panel-head .sp{flex:1}
+.panel-note{padding:8px 16px 0;color:var(--muted);font-size:12px;margin:0}
+.panel-scroll{overflow:auto}
+.pad{padding:14px 16px}
+
+/* ============ таблицы ============ */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:8px 12px;background:var(--head);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 12px;vertical-align:top;border-bottom:1px solid var(--line-soft)}
+tbody tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}
+tr.click:hover td,tr.e:hover td{background:var(--hover)}
+tr.flash td{background:var(--accent-soft)}
+td.t{white-space:nowrap;color:var(--muted)}
+td.d{white-space:nowrap;font-weight:600}
+td.m{word-break:break-word}
+td.tp{color:var(--muted);white-space:nowrap}
+tr.raw td{background:var(--head);color:var(--muted);white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.u-strong{font-weight:600}
+.u-sub{color:var(--muted);font-size:12px;margin-top:2px}
+.u-empty,td.empty{padding:22px 16px;color:var(--muted);text-align:center}
+
+/* метки */
+.sev{display:inline-block;min-width:48px;text-align:center;border-radius:3px;padding:0 6px;font-size:11px;line-height:18px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 32%,transparent)}
+.risk{display:inline-block;border-radius:3px;padding:0 7px;font-size:12px;line-height:18px;font-weight:600;border:1px solid transparent}
+.risk.high{color:var(--s2);background:color-mix(in srgb,var(--s2) 12%,transparent);border-color:color-mix(in srgb,var(--s2) 30%,transparent)}
+.risk.medium{color:var(--s4);background:color-mix(in srgb,var(--s4) 13%,transparent);border-color:color-mix(in srgb,var(--s4) 32%,transparent)}
+.risk.low{color:var(--muted);background:var(--head);border-color:var(--line)}
+.kind{display:inline-block;border-radius:3px;padding:0 7px;font-size:12px;line-height:18px;border:1px solid var(--line);background:var(--head)}
+.kind.login{color:var(--ok)} .kind.login_failure{color:var(--s2)} .kind.change{color:var(--accent)}
+code.cmd{display:block;margin-top:3px;padding:3px 6px;color:var(--text);word-break:break-all}
+
+/* ============ логи ============ */
+#wrap{flex:1;min-height:0;overflow:auto;margin:0 20px 14px;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+#wrap[hidden]{display:none}
+#wrap table{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px}
+#wrap th{position:sticky;top:0;z-index:1;font-family:"Segoe UI",system-ui,sans-serif;font-size:12px}
+#wrap td{padding:4px 12px}
+#wrap td.d{font-family:"Segoe UI",system-ui,sans-serif;font-size:13px}
+#wrap td.m{white-space:pre-wrap}
+tr.e{cursor:pointer}
+tr.e td:first-child{box-shadow:inset 3px 0 0 var(--sc,transparent)}
+.sv0{--sc:var(--s0)}.sv1{--sc:var(--s1)}.sv2{--sc:var(--s2)}.sv3{--sc:var(--s3)}.sv4{--sc:var(--s4)}.sv5{--sc:var(--s5)}.sv6{--sc:var(--s6)}.sv7{--sc:var(--s7)}
+#more{display:block;margin:12px auto}
+#more[hidden]{display:none}
+
+/* ============ дашборд ============ */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+@media (max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.cards{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:4px;padding:12px 16px}
+.card .k{color:var(--muted);font-size:12px}
+.card .v{font-size:26px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.2}
+.card .s{color:var(--muted);font-size:12px;margin-top:3px}
+.card.bad{border-left-color:var(--s2)} .card.bad .v{color:var(--s2)}
+.card.warn{border-left-color:var(--s4)} .card.warn .v{color:var(--s4)}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:start;margin-bottom:16px}
+.dash-grid .panel+.panel{margin-top:0}
+@media (max-width:1100px){.dash-grid{grid-template-columns:1fr}}
+
+/* ============ пользователи ============ */
+.u-tools{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.u-tools input{width:340px;max-width:100%}
+.u-count{color:var(--muted);font-size:12px}
+.u-cell{display:flex;align-items:center;gap:12px;min-width:0}
+.u-cell-text{min-width:0}
+.u-cell-text .u-sub{max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u-avatar{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:14px;text-transform:uppercase}
+.u-avatar.lg{width:48px;height:48px;font-size:20px}
+#user-list-view td{vertical-align:middle;padding-top:10px;padding-bottom:10px}
+td.dim{color:var(--muted)}
+td.bad-n{color:var(--s2);font-weight:600}
+.back{border:0;background:none;color:var(--accent);padding:6px 0;margin-top:4px}
+.back:hover{background:none;text-decoration:underline}
+.u-detail-head{display:flex;align-items:center;gap:16px;padding:8px 0 16px;flex-wrap:wrap}
+.u-detail-head h1{font-size:22px;font-weight:600}
+.u-detail-title{flex:1;min-width:240px}
+.u-meta{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;color:var(--muted)}
+.u-meta-group{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.u-chip{display:inline-block;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--text);font-size:12px;line-height:20px}
+.u-stats{display:flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:4px;margin-bottom:16px}
+.u-stat{flex:1 1 120px;padding:12px 18px;border-left:1px solid var(--line-soft)}
+.u-stat:first-child{border-left:0}
+.u-stat .k{color:var(--muted);font-size:12px}
+.u-stat .v{margin-top:1px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.u-stat.bad .v{color:var(--s2)}
+.u-tabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--head);border-radius:4px 4px 0 0}
+.u-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:11px 14px 8px;color:var(--muted)}
+.u-tabs button:hover{background:none;color:var(--text)}
+.u-tabs button.on{color:var(--text);font-weight:600;border-bottom-color:var(--accent)}
+.u-tabs .n{color:var(--muted);font-weight:400;font-size:12px;background:var(--line-soft);border-radius:9px;padding:0 7px}
+.u-tab{overflow:auto}
+.u-tab[hidden]{display:none}
+.u-tab td.t{width:1%}
+
+/* ============ ассистент ============ */
+.ask-in textarea{width:100%;resize:vertical;line-height:1.5;padding:9px 11px}
+.ask-actions{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+.ask-actions .hint{margin:0;flex:1;min-width:240px}
+#ask-ans{white-space:pre-wrap;line-height:1.55;padding:14px 16px;margin-top:16px}
+#ask-ans[hidden],#ask-evbox[hidden]{display:none}
+#ask-warn div{color:var(--s4);margin:4px 0}
+#ask-plan{margin:10px 0 0}
+#ask-evbox{margin-top:16px}
+.ref{color:var(--accent);cursor:pointer;font-weight:600}
+.ref:hover{text-decoration:underline}
+.frm{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;max-width:760px;margin:12px 0}
+.frm label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px}
+.frm label.chk{flex-direction:row;align-items:center;gap:7px;align-self:end;padding-bottom:6px;color:var(--text);font-size:13px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#llm-state{color:var(--muted)}
+.mcard{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.mcard:hover{background:var(--hover)}
+.mcard.sel{border-color:var(--accent);background:var(--accent-soft)}
+.mcard small{color:var(--muted);display:block;margin-top:2px}
+.badge{display:inline-block;border-radius:3px;padding:0 6px;font-size:11px;line-height:18px;background:var(--ok);color:#fff;margin-left:6px}
+.badge.w{background:var(--s4)}
+#llm-panel progress{width:100%;height:12px}
+
+/* ============ плавающий чат ============ */
+#chat-fab{position:fixed;right:20px;bottom:20px;width:50px;height:50px;border-radius:50%;padding:0;justify-content:center;background:var(--btn);border-color:var(--btn);color:#fff;box-shadow:var(--shadow);z-index:40}
+#chat-fab:hover{background:var(--btn-h)}
+#chat-fab .ico{width:22px;height:22px}
+#chat-panel{position:fixed;right:20px;bottom:80px;width:min(430px,calc(100vw - 40px));height:min(580px,calc(100vh - 110px));background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 14px 44px rgba(0,0,0,.3);display:flex;flex-direction:column;z-index:41;overflow:hidden}
+#chat-panel[hidden]{display:none}
+.chat-head{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 14px;background:var(--nav);color:#fff}
+.chat-head b{font-weight:600}
+.chat-head .hint{color:var(--nav-text)}
+.chat-head button{border:0;background:none;color:var(--nav-text);padding:4px 6px}
+.chat-head button:hover{background:var(--nav-hover);color:#fff}
+#chat-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.msg{max-width:90%;border-radius:6px;padding:8px 11px;white-space:pre-wrap;line-height:1.45;word-break:break-word}
+.msg.u{align-self:flex-end;background:var(--btn);color:#fff}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);max-width:96%}
+.msg .warnline{color:var(--s4);font-size:12px;margin-top:6px}
+.msg.pending{color:var(--muted);font-style:italic}
+.msg details{margin-top:6px;font-size:12px}
+.msg summary{cursor:pointer;color:var(--accent)}
+.msg table{font-size:12px}
+.msg td{padding:4px 6px}
+.chat-in{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);align-items:flex-end;background:var(--panel)}
+.chat-in textarea{flex:1;resize:none;min-height:36px;max-height:110px}
+.chat-in button{height:36px;padding:0 12px}
+
+/* ============ диалог пароля ============ */
+dialog{border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);padding:20px;width:min(390px,calc(100vw - 40px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{font-size:17px;font-weight:600;margin-bottom:6px}
+dialog label{display:block;color:var(--muted);font-size:12px;margin:12px 0 4px}
+dialog input{width:100%}
+dialog .err{color:var(--s2);font-size:12px;margin-top:8px;min-height:16px}
+dialog menu{display:flex;gap:8px;justify-content:flex-end;margin:14px 0 0;padding:0}
+
+@media (max-width:760px){
+  #topbar{padding:0 8px;overflow-x:auto}
+  .brand span{display:none}.brand{margin-right:8px}
+  .tabs button{padding:0 11px}
+  #toolbar,.page{padding-left:12px;padding-right:12px}
+  #wrap{margin:0 12px 12px}
+  #devpop{left:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.3 5.7M4 18v-6h6"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="var(--brand)"/><path d="M6 8h12M6 12h12M6 16h7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span>mtlog</span>
+    </div>
+    <nav class="tabs"><button data-tab="logs" class="on">Логи</button><button data-tab="dash">Дашборд</button><button data-tab="users">Пользователи</button><button data-tab="ask">Ассистент</button></nav>
+    <div class="top-right">
+      <span id="authbox"></span>
+      <button id="theme" class="nav-btn" title="Сменить тему" aria-label="Сменить тему"><svg class="ico"><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+  <div id="auth-note" hidden></div>
+
+  <div id="toolbar">
+    <button id="devbtn" aria-haspopup="true" aria-expanded="false">Устройства <span class="cnt" id="devcount">0</span><svg class="ico"><use href="#i-down"/></svg></button>
+    <select id="range" title="Период">
+      <option value="15m">Последние 15 минут</option>
+      <option value="1h">Последний час</option>
+      <option value="24h" selected>Последние 24 часа</option>
+      <option value="7d">Последние 7 дней</option>
+      <option value="30d">Последние 30 дней</option>
+      <option value="400d">Весь период</option>
+    </select>
+    <select id="sev" class="only-logs" title="Уровень важности">
+      <option value="7">Все уровни</option>
+      <option value="6">info и выше</option>
+      <option value="5">notice и выше</option>
+      <option value="4">warning и выше</option>
+      <option value="3">error и выше</option>
+      <option value="2">critical и выше</option>
+    </select>
+    <input id="q" class="only-logs" type="search" placeholder="Поиск по тексту: admin, login failure, 10.0.0.5">
+    <button id="go" class="primary"><svg class="ico"><use href="#i-refresh"/></svg>Обновить</button>
+    <label class="switch" title="Автообновление"><input type="checkbox" id="live" autocomplete="off"> Live <span id="livestate"></span></label>
+    <div id="devpop" hidden>
+      <div class="pop-tools">
+        <input id="devfilter" type="search" placeholder="Найти устройство">
+        <button id="selAll">Все</button><button id="selNone">Снять</button>
+      </div>
+      <div id="devlist"></div>
+    </div>
+  </div>
+  <div id="status"></div>
+
+  <div id="dash" class="page" hidden>
+    <div class="page-head"><h1>Дашборд</h1><p>Сводка по устройствам за выбранный период</p></div>
+    <div class="cards" id="dash-cards"></div>
+    <div class="dash-grid">
+      <section class="panel">
+        <div class="panel-head"><h3>Потери связи</h3></div>
+        <p class="panel-note" id="dash-gap-note"></p>
+        <div class="panel-scroll"><table><thead><tr><th>Начало</th><th>Конец</th><th class="num">Длительность</th></tr></thead><tbody id="dash-gaps"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h3>Критические ошибки</h3></div>
+        <p class="panel-note" id="dash-crit-note"></p>
+        <div class="panel-scroll"><table><thead><tr><th>Время</th><th>Устройство</th><th>Уровень</th><th>Сообщение</th></tr></thead><tbody id="dash-crit"></tbody></table></div>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h3>Требует внимания</h3></div>
+      <p class="panel-note" id="dash-alert-note"></p>
+      <div class="panel-scroll"><table><thead><tr><th>Важность</th><th>Время</th><th>Кто / где</th><th>Что</th><th>События</th></tr></thead><tbody id="dash-alerts"></tbody></table></div>
+    </section>
+  </div>
+
+  <div id="users" class="page" hidden>
+    <div id="user-list-view">
+      <div class="page-head"><h1>Пользователи</h1><p>Учётные записи MikroTik и их активность за выбранный период</p></div>
+      <section class="panel">
+        <div class="u-tools">
+          <input id="user-filter" type="search" placeholder="Поиск по имени, IP или устройству">
+          <span class="u-count" id="user-shown"></span>
+          <span class="sp" style="flex:1"></span>
+          <span class="u-count">Всего: <b id="user-total">0</b></span>
+        </div>
+        <div class="panel-scroll">
+          <table class="u-table">
+            <thead><tr><th>Пользователь</th><th class="num">Сессии</th><th class="num">Изменения</th><th class="num">Ошибки входа</th><th>Высокий риск</th><th>Последняя активность</th></tr></thead>
+            <tbody id="userrows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="user-body" hidden>
+      <button id="user-back" class="back"><svg class="ico"><use href="#i-left"/></svg>Все пользователи</button>
+      <div class="u-detail-head">
+        <span id="user-avatar" class="u-avatar lg">?</span>
+        <div class="u-detail-title">
+          <h1 id="usertitle"></h1>
+          <div id="user-meta" class="u-meta"></div>
+        </div>
+        <button id="user-report" title="Скачать отчёт по действиям пользователя за выбранный период"><svg class="ico"><use href="#i-download"/></svg>Скачать отчёт</button>
+      </div>
+      <div id="user-stats" class="u-stats"></div>
+      <section class="panel">
+        <div class="u-tabs">
+          <button data-utab="sessions" class="on">Сессии <span class="n" id="utab-sessions-n"></span></button>
+          <button data-utab="events">Действия <span class="n" id="utab-events-n"></span></button>
+        </div>
+        <div id="utab-sessions" class="u-tab">
+          <table class="u-table">
+            <thead><tr><th>Устройство</th><th>Источник</th><th>Период</th><th>Длительность</th><th class="num">Изменений</th><th>Риск</th></tr></thead>
+            <tbody id="sessrows"></tbody>
+          </table>
+        </div>
+        <div id="utab-events" class="u-tab" hidden>
+          <table class="u-table">
+            <thead><tr><th>Время</th><th>Тип</th><th>Риск</th><th>Действие</th></tr></thead>
+            <tbody id="evrows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="ask" class="page" hidden>
+    <div class="page-head"><h1>Ассистент</h1><p>Вопросы к журналу на обычном языке. Ссылки [E1] в ответе ведут к исходным записям.</p></div>
+    <section class="panel" id="llm-panel">
+      <div class="panel-head"><h3>Локальная модель</h3><span id="llm-state"></span><span class="sp"></span><button id="llm-toggle">Настроить</button></div>
+      <div id="llm-body" class="pad" hidden>
+        <div id="llm-models"></div>
+        <div class="frm">
+          <label>Сборка llama.cpp<select id="llm-variant"></select></label>
+          <label>Потоков CPU<input id="llm-threads" type="number" min="1" max="256"></label>
+          <label>Контекст (токенов)<input id="llm-ctx" type="number" min="1024" step="1024"></label>
+          <label class="chk"><input id="llm-auto" type="checkbox"> запускать вместе с mtlogd</label>
+        </div>
+        <div class="hint">Контекст ограничивает, сколько фактов помещается в один запрос. При 4096 ассистент берёт только самые важные события, для недель и месяцев лучше 8192 и больше. Новое значение применяется после перезапуска модели.</div>
+        <div class="btn-row">
+          <button class="primary" id="llm-install">Скачать и запустить</button>
+          <button id="llm-start">Запустить</button><button id="llm-stop">Остановить</button>
+          <button class="primary" id="llm-restart" style="display:none">Перезапустить с новыми настройками</button>
+          <button id="llm-cancel">Отменить загрузку</button><button id="llm-save">Сохранить настройки</button>
+        </div>
+        <div id="llm-prog" hidden><progress id="llm-bar" value="0" max="1"></progress><div id="llm-progtxt" class="hint"></div></div>
+        <div id="llm-note" class="hint"></div>
+        <div id="llm-local" class="hint"></div>
+        <div class="hint">Загрузка выполняется с этого сервера напрямую с github.com и huggingface.co и только по кнопке. Логи никуда не отправляются. Если на сервере нет интернета, положите файл .gguf в <code>data/llm/models</code> и нажмите «Запустить».</div>
+      </div>
+    </section>
+    <section class="panel ask-in pad" style="margin-top:16px">
+      <textarea id="ask-q" rows="3" placeholder="Например: что менял admin на устройстве R1 вчера? Кто менял address-list за 30 дней? Действия moder1 за неделю"></textarea>
+      <div class="ask-actions">
+        <button class="primary" id="ask-go">Спросить</button>
+        <span class="hint">Ctrl+Enter: отправить. Ответ показывает, что и под какой учётной записью было сделано, но не делает выводов о виновности.</span>
+      </div>
+      <div id="ask-plan" class="hint"></div><div id="ask-warn"></div>
+    </section>
+    <section class="panel" id="ask-ans" hidden></section>
+    <section class="panel" id="ask-evbox" hidden>
+      <div class="panel-head"><h3>Доказательства</h3></div>
+      <div class="panel-scroll"><table><tbody id="ask-ev"></tbody></table></div>
+    </section>
+  </div>
+
+  <div id="wrap">
+    <table>
+      <thead><tr><th>Время</th><th>Устройство</th><th>Уровень</th><th>Topics</th><th>Сообщение</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <button id="more" hidden>Загрузить ещё</button>
+  </div>
+  <footer id="foot"></footer>
+</div>
+
+<button id="chat-fab" title="Открыть ассистента" aria-label="Ассистент"><svg class="ico"><use href="#i-chat"/></svg></button>
+<div id="chat-panel" hidden>
+  <div class="chat-head"><b>Ассистент</b><span id="chat-state" class="hint" style="margin:0"></span><span style="flex:1"></span>
+    <button id="chat-clear" title="Очистить переписку" aria-label="Очистить переписку"><svg class="ico"><use href="#i-reset"/></svg></button>
+    <button id="chat-expand" title="Открыть вкладку «Ассистент»" aria-label="Открыть вкладку «Ассистент»"><svg class="ico"><use href="#i-expand"/></svg></button>
+    <button id="chat-close" title="Закрыть" aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
+  <div id="chat-log">
+    <div class="msg a">Задайте вопрос о действиях пользователей или изменениях конфигурации. Ссылки [E1] в ответе ведут к исходным записям.</div>
+  </div>
+  <div class="chat-in">
+    <textarea id="chat-input" rows="1" placeholder="Например: что менял admin за неделю?"></textarea>
+    <button class="primary" id="chat-send" title="Отправить (Enter)" aria-label="Отправить"><svg class="ico"><use href="#i-send"/></svg></button>
+  </div>
+</div>
+
+<dialog id="pwd-dlg">
+  <form id="pwd-form">
+    <h3 id="pwd-title">Мастер-пароль</h3>
+    <div class="hint" id="pwd-hint">Пароль нужен для входа в интерфейс с других компьютеров локальной сети.</div>
+    <label for="pwd1">Новый пароль</label>
+    <input id="pwd1" type="password" autocomplete="new-password" minlength="8">
+    <label for="pwd2">Повторите пароль</label>
+    <input id="pwd2" type="password" autocomplete="new-password" minlength="8">
+    <div class="err" id="pwd-err"></div>
+    <menu><button type="button" id="pwd-cancel">Отмена</button><button type="submit" class="primary" id="pwd-ok">Сохранить</button></menu>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const SEV = ['emerg','alert','crit','err','warn','notice','info','debug'];
+let devices = [], selected = new Set(), allMode = true, nextCursor = '', es = null;
+const MAX_ROWS = 3000;
+
+function ico(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'ico');
+  const u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + name);
+  s.appendChild(u); return s;
+}
+function sevBadge(n) {
+  const b = document.createElement('span');
+  b.className = 'sev'; b.style.setProperty('--c', 'var(--s' + n + ')'); b.textContent = SEV[n];
+  return b;
+}
+
+/* ---------- тема ---------- */
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function paintThemeBtn() { $('theme').querySelector('use').setAttribute('href', isDark() ? '#i-sun' : '#i-moon'); }
+$('theme').onclick = () => {
+  const t = isDark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('mtlog.theme', t); } catch (e) {}
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+/* ---------- выбор устройств (выпадающая панель) ---------- */
+function updDevCount() {
+  $('devcount').textContent = (allMode || selected.size === devices.length) ? 'все ' + devices.length : selected.size + ' из ' + devices.length;
+}
+let devSnap = '';
+function devPop(open, silent) {
+  const was = !$('devpop').hidden;
+  $('devpop').hidden = !open;
+  $('devbtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open && !was) { devSnap = [...selected].sort().join(); $('devfilter').focus(); }
+  if (!open && was && !silent && devSnap !== [...selected].sort().join()) $('go').click();
+}
+$('devbtn').onclick = e => { e.stopPropagation(); devPop($('devpop').hidden); };
+document.addEventListener('click', e => { if (!$('devpop').hidden && !$('devpop').contains(e.target)) devPop(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('devpop').hidden) { devPop(false); $('devbtn').focus(); } });
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (r.status === 401) { location.href = '/login'; throw new Error('unauthorized'); }
+  if (!r.ok) throw new Error(path + ': ' + r.status);
+  return r.json();
+}
+
+/* ---------- устройства ---------- */
+async function loadDevices() {
+  try { devices = await api('/api/devices'); } catch (e) { return; }
+  if (allMode) devices.forEach(d => selected.add(d.id));
+  renderDevices();
+}
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!isFinite(s) || s < 0 || new Date(iso).getFullYear() < 2000) return 'нет данных';
+  if (s < 60) return Math.round(s) + ' с назад';
+  if (s < 3600) return Math.round(s / 60) + ' мин назад';
+  if (s < 86400) return Math.round(s / 3600) + ' ч назад';
+  return Math.round(s / 86400) + ' д назад';
+}
+
+function renderDevices() {
+  const f = $('devfilter').value.trim().toLowerCase();
+  const box = $('devlist');
+  box.textContent = '';
+  let lastGroup = null;
+  devices.filter(d => !f || (d.name + ' ' + d.ip + ' ' + d.group).toLowerCase().includes(f)).forEach(d => {
+    const g = d.group || 'Без группы';
+    if (g !== lastGroup) {
+      lastGroup = g;
+      const gh = document.createElement('div');
+      gh.className = 'grp';
+      gh.textContent = g;
+      gh.title = 'Переключить всю группу';
+      gh.onclick = () => toggleGroup(d.group);
+      box.appendChild(gh);
+    }
+    const row = document.createElement('div');
+    row.className = 'dev';
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = selected.has(d.id);
+    cb.onchange = () => { cb.checked ? selected.add(d.id) : selected.delete(d.id); allMode = selected.size === devices.length; updDevCount(); };
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (d.online ? ' on' : '');
+    dot.title = 'Последнее сообщение: ' + ago(d.last_seen);
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = d.name;
+    nm.title = d.ip + ', ' + d.lines + ' строк, ' + ago(d.last_seen);
+    lab.append(cb, dot, nm);
+    if (!d.known) { const n = document.createElement('span'); n.className = 'new'; n.textContent = 'new'; n.title = 'Новый источник. Задайте ему имя кнопкой редактирования'; lab.appendChild(n); }
+    const ed = document.createElement('button');
+    ed.className = 'edit'; ed.append(ico('edit')); ed.title = 'Имя и группа'; ed.setAttribute('aria-label', 'Изменить имя и группу');
+    ed.onclick = () => editDevice(d);
+    const del = document.createElement('button');
+    del.className = 'edit'; del.append(ico('trash')); del.title = 'Удалить устройство и его логи'; del.setAttribute('aria-label', 'Удалить устройство');
+    del.onclick = () => deleteDevice(d);
+    row.append(lab, ed, del);
+    box.appendChild(row);
+  });
+  updDevCount();
+}
+
+function toggleGroup(group) {
+  const ids = devices.filter(d => d.group === group).map(d => d.id);
+  const allOn = ids.every(i => selected.has(i));
+  ids.forEach(i => allOn ? selected.delete(i) : selected.add(i));
+  allMode = selected.size === devices.length;
+  renderDevices();
+}
+
+async function editDevice(d) {
+  const name = prompt('Имя устройства (' + d.ip + '):', d.name);
+  if (name === null) return;
+  const group = prompt('Группа:', d.group || '');
+  if (group === null) return;
+  await api('/api/devices/' + encodeURIComponent(d.id), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, group })
+  });
+  await loadDevices();
+}
+
+async function deleteDevice(d) {
+  if (!confirm('Удалить устройство «' + d.name + '» (' + d.ip + ') и ВСЕ его логи и события? Это необратимо.\n\nЕсли оно продолжит слать логи, оно появится снова как новый источник.')) return;
+  await api('/api/devices/' + encodeURIComponent(d.id) + '?purge=1', { method: 'DELETE' });
+  selected.delete(d.id);
+  await loadDevices();
+  $('go').click();
+}
+
+$('devfilter').oninput = renderDevices;
+$('selAll').onclick = () => { devices.forEach(d => selected.add(d.id)); allMode = true; renderDevices(); };
+$('selNone').onclick = () => { selected.clear(); allMode = false; renderDevices(); };
+
+/* ---------- логи ---------- */
+function params() {
+  const p = new URLSearchParams({ range: $('range').value, sev: $('sev').value, limit: 500 });
+  const q = $('q').value.trim();
+  if (q) p.set('q', q);
+  if (!allMode) p.set('dev', [...selected].join(','));
+  return p;
+}
+
+function addRow(e, prepend) {
+  const tb = $('rows');
+  const tr = document.createElement('tr'); tr.className = 'e sv' + e.sev;
+  const t = new Date(e.ts);
+  const cells = [
+    ['t', t.toLocaleDateString('ru-RU') + ' ' + t.toLocaleTimeString('ru-RU') + '.' + String(t.getMilliseconds()).padStart(3, '0')],
+    ['d', e.name],
+    ['s', ''],
+    ['tp', e.topics || ''],
+    ['m', e.msg || e.raw]
+  ];
+  cells.forEach(([c, txt]) => {
+    const td = document.createElement('td');
+    if (c === 's') {
+      if (e.sev >= 0) td.appendChild(sevBadge(e.sev));
+    } else { td.className = c; td.textContent = txt; }
+    tr.appendChild(td);
+  });
+  const raw = document.createElement('tr'); raw.className = 'raw'; raw.hidden = true;
+  const rtd = document.createElement('td'); rtd.colSpan = 5; rtd.textContent = '[' + e.dev + '] ' + e.raw;
+  raw.appendChild(rtd);
+  tr.onclick = () => { raw.hidden = !raw.hidden; };
+  if (prepend) { tb.prepend(raw); tb.prepend(tr); } else { tb.append(tr, raw); }
+}
+
+async function load(reset) {
+  if (!allMode && selected.size === 0) {
+    $('rows').textContent = ''; $('more').hidden = true;
+    $('status').textContent = 'Не выбрано ни одного устройства';
+    return;
+  }
+  const p = params();
+  if (!reset && nextCursor) p.set('before', nextCursor);
+  $('status').textContent = 'Загрузка';
+  let res;
+  try { res = await api('/api/logs?' + p); } catch (e) { $('status').textContent = 'Ошибка: ' + e.message; return; }
+  if (reset) $('rows').textContent = '';
+  res.entries.forEach(e => addRow(e, false));
+  nextCursor = res.next || '';
+  $('more').hidden = !nextCursor;
+  const total = $('rows').querySelectorAll('tr.e').length;
+  $('status').textContent = total ? ('Показано строк: ' + total + (nextCursor ? ' (есть более старые)' : '')) : 'Нет записей за выбранный период';
+}
+
+$('go').onclick = () => {
+  if (tab === 'dash') { loadDash(); return; }
+  if (tab === 'users') { loadUsers(); return; }
+  if (tab === 'ask') return;
+  load(true); if ($('live').checked) startLive();
+};
+$('more').onclick = () => load(false);
+$('q').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+$('range').onchange = $('sev').onchange = () => $('go').click();
+
+/* ---------- live ---------- */
+function startLive() {
+  stopLive();
+  if (!allMode && selected.size === 0) return;
+  const p = params(); p.delete('range'); p.delete('limit');
+  es = new EventSource('/api/live?' + p);
+  let wasDown = false;
+  es.onopen = () => { $('livestate').textContent = 'подключено'; if (wasDown) { wasDown = false; load(true); } };
+  es.onerror = () => { wasDown = true; $('livestate').textContent = 'переподключение'; };
+  es.onmessage = m => {
+    addRow(JSON.parse(m.data), true);
+    const tb = $('rows');
+    while (tb.querySelectorAll('tr.e').length > MAX_ROWS) {
+      const rows = tb.querySelectorAll('tr.e'); const last = rows[rows.length - 1];
+      last.nextSibling && last.nextSibling.remove(); last.remove();
+    }
+  };
+}
+function stopLive() { if (es) { es.close(); es = null; } if (tab === 'logs') $('livestate').textContent = ''; }
+function applyLive() {
+  if (tab === 'logs') { $('live').checked ? startLive() : stopLive(); }
+  else if (tab === 'users') { $('live').checked ? startUserPoll() : stopUserPoll(); }
+  else stopLive();
+}
+$('live').onchange = () => {
+  try { localStorage.setItem('mtlog.live', $('live').checked ? '1' : '0'); } catch (e) {}
+  applyLive();
+};
+
+
+/* ---------- вкладки и пользователи ---------- */
+let tab = 'logs', curUser = '';
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+const VIEWS = { logs: 'wrap', dash: 'dash', users: 'users', ask: 'ask' };
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.only-logs').forEach(el => el.style.display = t === 'logs' ? '' : 'none');
+  Object.entries(VIEWS).forEach(([k, id]) => $(id).hidden = k !== t);
+  $('toolbar').hidden = t === 'ask';
+  devPop(false, true);
+  $('range').style.display = (t === 'ask') ? 'none' : '';
+  $('go').style.display = (t === 'ask') ? 'none' : '';
+  $('live').parentElement.style.display = (t === 'logs' || t === 'users') ? '' : 'none';
+  $('status').textContent = '';
+  $('livestate').textContent = '';
+  stopUserPoll();
+  $('chat-fab').style.display = t === 'ask' ? 'none' : '';
+  if (t === 'ask') chatOpen(false);
+  if (t === 'logs') { load(true).then(() => { if ($('live').checked) startLive(); }); }
+  else { stopLive(); }
+  if (t === 'dash') loadDash();
+  if (t === 'users') { loadUsers(); startUserPoll(); }
+  if (t === 'ask') llmRefresh();
+}
+const KIND = { login: 'Вход', logout: 'Выход', login_failure: 'Ошибка входа', change: 'Изменение' };
+const VERB = { added: 'добавлено', changed: 'изменено', removed: 'удалено', moved: 'перемещено' };
+const RISK = { high: 'высокий', medium: 'средний', low: 'низкий' };
+
+function fmtT(iso) { const t = new Date(iso); return t.toLocaleDateString('ru-RU') + ' ' + t.toLocaleTimeString('ru-RU'); }
+function fmtDur(sec) {
+  if (sec < 1) return '< 1 с';
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
+  return (h ? h + ' ч ' : '') + (m ? m + ' мин ' : '') + (!h ? s + ' с' : '');
+}
+function td(txt, cls) { const e = document.createElement('td'); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+function riskBadge(r) { const sp = document.createElement('span'); if (r) { sp.className = 'risk ' + r; sp.textContent = RISK[r]; } return sp; }
+function devParam() { return allMode ? '' : '&dev=' + encodeURIComponent([...selected].join(',')); }
+function base() { return 'range=' + $('range').value + devParam(); }
+
+/* ---------- пользователи ---------- */
+let userTimer = null, userBusy = false;
+let usersCache = [], curUserData = null, userFilter = '', userTab = 'sessions';
+
+function startUserPoll() {
+  stopUserPoll();
+  if (!$('live').checked) return;
+  userTimer = setInterval(() => loadUsers(true), 10000);
+  $('livestate').textContent = 'обновление каждые 10 с';
+}
+function stopUserPoll() {
+  if (userTimer) { clearInterval(userTimer); userTimer = null; }
+}
+
+function plural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
+}
+function userName(u) { return u.user || '(без имени)'; }
+function userInitial(u) {
+  const m = (u.user || '').match(/[\p{L}\p{N}]/u);
+  return m ? m[0].toUpperCase() : '?';
+}
+function userSummary(u) {
+  return [u.sessions + ' ' + plural(u.sessions, 'сессия', 'сессии', 'сессий'),
+    u.changes + ' ' + plural(u.changes, 'изменение', 'изменения', 'изменений')].join(', ');
+}
+
+function showUserList() { $('user-list-view').hidden = false; $('user-body').hidden = true; }
+function showUserDetail() { $('user-list-view').hidden = true; $('user-body').hidden = false; }
+
+function renderUserList() {
+  const box = $('userrows'); box.textContent = '';
+  const f = userFilter.trim().toLowerCase();
+  const list = usersCache.filter(u => !f ||
+    ((u.user || '') + ' ' + (u.ips || []).join(' ') + ' ' + (u.device_names || []).join(' ')).toLowerCase().includes(f));
+  $('user-total').textContent = usersCache.length;
+  $('user-shown').textContent = f ? 'Найдено: ' + list.length : '';
+
+  list.forEach(u => {
+    const tr = document.createElement('tr'); tr.className = 'click'; tr.tabIndex = 0;
+    const who = td(); const cell = document.createElement('div'); cell.className = 'u-cell';
+    const av = document.createElement('span'); av.className = 'u-avatar'; av.textContent = userInitial(u);
+    const tx = document.createElement('div'); tx.className = 'u-cell-text';
+    const nm = document.createElement('div'); nm.className = 'u-strong'; nm.textContent = userName(u);
+    const sub = document.createElement('div'); sub.className = 'u-sub';
+    sub.textContent = [(u.ips || []).join(', '), (u.device_names || []).join(', ')].filter(Boolean).join(', ');
+    tx.append(nm, sub); cell.append(av, tx); who.appendChild(cell);
+
+    const cnt = (v, bad) => td(v || 0, 'num' + (v ? (bad ? ' bad-n' : '') : ' dim'));
+    const risk = td();
+    if (u.high_risk) { const r = riskBadge('high'); r.textContent = 'высокий: ' + u.high_risk; risk.appendChild(r); }
+    else { risk.className = 'dim'; risk.textContent = 'нет'; }
+    const last = td(ago(u.last_seen), 'dim'); last.title = fmtT(u.last_seen);
+    tr.title = 'Открыть: ' + userName(u);
+    tr.append(who, cnt(u.sessions), cnt(u.changes), cnt(u.failures, true), risk, last);
+    tr.onclick = () => selectUser(u);
+    tr.onkeydown = e => { if (e.key === 'Enter') selectUser(u); };
+    box.appendChild(tr);
+  });
+
+  if (!list.length) emptyRow(box, 6, usersCache.length ? 'Никого не найдено по этому запросу' : 'Нет пользователей с активностью за выбранный период');
+}
+
+function selectUser(u) {
+  curUser = u.user; curUserData = u;
+  $('sessrows').textContent = ''; $('evrows').textContent = '';
+  $('utab-sessions-n').textContent = ''; $('utab-events-n').textContent = '';
+  showUserDetail();
+  loadUserDetail(u);
+}
+
+function renderUserStats(u) {
+  const box = $('user-stats'); box.textContent = '';
+  const add = (k, v, bad) => {
+    const c = document.createElement('div'); c.className = 'u-stat' + (bad ? ' bad' : '');
+    const a = document.createElement('div'); a.className = 'k'; a.textContent = k;
+    const b = document.createElement('div'); b.className = 'v'; b.textContent = String(v);
+    c.append(a, b); box.appendChild(c);
+  };
+  add('Сессии', u.sessions);
+  add('Входы', u.logins);
+  add('Ошибки входа', u.failures, u.failures > 0);
+  add('Изменения', u.changes);
+  add('Высокий риск', u.high_risk, u.high_risk > 0);
+}
+
+function renderUserHead(u) {
+  $('usertitle').textContent = userName(u);
+  $('user-avatar').textContent = userInitial(u);
+  $('user-avatar').title = userName(u);
+  const meta = $('user-meta'); meta.textContent = '';
+
+  const addChips = (label, values) => {
+    if (!values || !values.length) return;
+    const g = document.createElement('span'); g.className = 'u-meta-group';
+    const l = document.createElement('span'); l.textContent = label;
+    g.appendChild(l);
+    values.slice(0, 6).forEach(v => {
+      const c = document.createElement('span'); c.className = 'u-chip'; c.textContent = v; g.appendChild(c);
+    });
+    if (values.length > 6) {
+      const c = document.createElement('span'); c.className = 'u-chip'; c.textContent = '+' + (values.length - 6);
+      c.title = values.slice(6).join(', '); g.appendChild(c);
+    }
+    meta.appendChild(g);
+  };
+  addChips('IP', u.ips);
+  addChips('Устройства', u.device_names);
+
+  const t = document.createElement('span'); t.className = 'u-meta-group';
+  t.textContent = 'Последняя активность: ' + ago(u.last_seen);
+  t.title = fmtT(u.last_seen);
+  meta.appendChild(t);
+
+  $('user-report').onclick = () => {
+    const p = new URLSearchParams({ user: u.user, range: $('range').value });
+    if (!allMode) p.set('dev', [...selected].join(','));
+    window.open('/api/evidence?' + p, '_blank');
+  };
+}
+
+function setUserTab(t) {
+  userTab = t;
+  document.querySelectorAll('.u-tabs button').forEach(b => b.classList.toggle('on', b.dataset.utab === t));
+  $('utab-sessions').hidden = t !== 'sessions';
+  $('utab-events').hidden = t !== 'events';
+}
+
+async function loadUsers(silent) {
+  if (userBusy) return;
+  if (!allMode && selected.size === 0) {
+    usersCache = []; curUser = ''; curUserData = null;
+    renderUserList(); showUserList();
+    $('status').textContent = 'Не выбрано ни одного устройства';
+    return;
+  }
+  userBusy = true;
+  if (!silent) $('status').textContent = 'Загрузка';
+  let res;
+  try { res = await api('/api/users?' + base()); }
+  catch (e) { if (!silent) $('status').textContent = 'Ошибка: ' + e.message; return; }
+  finally { userBusy = false; }
+
+  usersCache = res.users || [];
+  curUserData = curUser ? usersCache.find(u => u.user === curUser) || null : null;
+  if (curUserData) showUserDetail(); else { curUser = ''; showUserList(); }
+  renderUserList();
+
+  $('status').textContent = (usersCache.length
+    ? 'Пользователей: ' + usersCache.length
+    : 'Нет событий пользователей за выбранный период') + ', обновлено ' + new Date().toLocaleTimeString('ru-RU');
+  if (curUserData) loadUserDetail(curUserData);
+}
+
+async function loadUserDetail(u) {
+  if (!u) return;
+  const name = u.user;
+  curUser = name; curUserData = u;
+  renderUserHead(u);
+  renderUserStats(u);
+  showUserDetail();
+  setUserTab(userTab);
+
+  let ss, ee;
+  try {
+    [ss, ee] = await Promise.all([
+      api('/api/sessions?user=' + encodeURIComponent(name) + '&' + base()),
+      api('/api/events?user=' + encodeURIComponent(name) + '&limit=1000&' + base())
+    ]);
+  } catch (e) {
+    if (curUser === name) $('status').textContent = 'Ошибка: ' + e.message;
+    return;
+  }
+  if (curUser !== name) return;
+
+  $('utab-sessions-n').textContent = ss.sessions.length;
+  $('utab-events-n').textContent = ee.events.length;
+
+  const st = $('sessrows'); st.textContent = '';
+  ss.sessions.forEach(x => {
+    const tr = document.createElement('tr');
+    const src = td(x.ip || 'нет данных');
+    if (x.method) { const s = document.createElement('div'); s.className = 'u-sub'; s.textContent = x.method; src.appendChild(s); }
+    const per = td();
+    if (x.start_unknown) {
+      per.textContent = 'начало до сбора логов';
+    } else {
+      per.textContent = fmtT(x.start);
+      const s = document.createElement('div'); s.className = 'u-sub';
+      s.textContent = x.open ? 'ещё идёт / нет logout' : 'до ' + fmtT(x.end);
+      per.appendChild(s);
+    }
+    const dur = x.start_unknown ? 'нет данных' : x.open ? 'идёт' : fmtDur((new Date(x.end) - new Date(x.start)) / 1000);
+    const chg = td(x.start_unknown ? 'нет данных' : x.changes, 'num');
+    const rk = td(); rk.appendChild(riskBadge(x.max_risk));
+    tr.append(td(x.name, 'u-strong'), src, per, td(dur), chg, rk);
+    st.appendChild(tr);
+  });
+  if (!ss.sessions.length) emptyRow(st, 6, 'Сессий (login/logout) за этот период нет. Возможно, вход был до начала сбора логов');
+
+  const et = $('evrows'); et.textContent = '';
+  ee.events.forEach(e => {
+    const tr = document.createElement('tr'); tr.className = 'click';
+    const t = td(fmtT(e.ts), 't');
+    const dn = document.createElement('div'); dn.className = 'u-sub'; dn.textContent = e.name; t.appendChild(dn);
+    const k = td(); const ks = document.createElement('span'); ks.className = 'kind ' + e.kind; ks.textContent = KIND[e.kind] || e.kind; k.appendChild(ks);
+    const r = td(); r.appendChild(riskBadge(e.risk));
+    const d = td();
+    if (e.kind === 'change') {
+      d.append((VERB[e.verb] || e.verb) + ' ' + e.object + (e.category ? ' (' + e.category + ')' : ''));
+      if (e.cmd) { const c = document.createElement('code'); c.className = 'cmd'; c.textContent = e.cmd; d.appendChild(c); }
+      const metaLine = [e.method, e.via, e.ip].filter(Boolean).join(', ');
+      if (metaLine) { const m = document.createElement('div'); m.className = 'u-sub'; m.textContent = metaLine; d.appendChild(m); }
+    } else {
+      d.textContent = [e.method, e.ip && 'с ' + e.ip].filter(Boolean).join(' ');
+    }
+    tr.append(t, k, r, d);
+    const raw = document.createElement('tr'); raw.className = 'raw'; raw.hidden = true;
+    const rt = td('[' + e.id + '] ' + e.raw); rt.colSpan = 4; raw.appendChild(rt);
+    tr.onclick = () => { raw.hidden = !raw.hidden; };
+    et.append(tr, raw);
+  });
+  if (!ee.events.length) emptyRow(et, 4, 'Нет событий');
+}
+
+document.querySelectorAll('.u-tabs button').forEach(b => b.onclick = () => setUserTab(b.dataset.utab));
+$('user-filter').oninput = () => { userFilter = $('user-filter').value; renderUserList(); };
+$('user-back').onclick = () => { curUser = ''; curUserData = null; showUserList(); renderUserList(); };
+
+/* ---------- дашборд ---------- */
+function card(k, v, sub, cls) {
+  const c = document.createElement('div');
+  c.className = 'card' + (cls ? ' ' + cls : '');
+  const a = document.createElement('div'); a.className = 'k'; a.textContent = k;
+  const b = document.createElement('div'); b.className = 'v'; b.textContent = String(v);
+  const s = document.createElement('div'); s.className = 's'; s.textContent = sub || '';
+  c.append(a, b, s);
+  return c;
+}
+function emptyRow(tbody, cols, text) {
+  const tr = document.createElement('tr');
+  const c = td(text, 'empty'); c.colSpan = cols;
+  tr.appendChild(c); tbody.appendChild(tr);
+}
+
+async function loadDash() {
+  if (!allMode && selected.size === 0) {
+    $('dash-cards').textContent = '';
+    $('dash-gaps').textContent = '';
+    $('dash-crit').textContent = '';
+    $('dash-alerts').textContent = '';
+    $('dash-gap-note').textContent = '';
+    $('dash-crit-note').textContent = '';
+    $('dash-alert-note').textContent = '';
+    $('status').textContent = 'Не выбрано ни одного устройства';
+    return;
+  }
+  $('status').textContent = 'Загрузка';
+  const p = new URLSearchParams({ range: $('range').value });
+  if (!allMode) p.set('dev', [...selected].join(','));
+  let d;
+  try { d = await api('/api/dashboard?' + p); }
+  catch (e) { $('status').textContent = 'Ошибка: ' + e.message; return; }
+
+  const s = d.stats, al = d.alerts || { total: 0, items: [], history_events: 0 };
+  const cards = $('dash-cards'); cards.textContent = '';
+  cards.append(
+    card('Устройства', s.online + ' / ' + s.devices, 'онлайн сейчас'),
+    card('Критические ошибки', d.critical.total, d.critical.capped ? 'последние 7 дней' : 'уровни emerg/alert/crit', d.critical.total ? 'bad' : ''),
+    card('Потери связи', d.gaps.length, d.gap_sec ? 'суммарно ' + fmtDur(d.gap_sec) : 'пропусков нет', d.gaps.length ? 'warn' : ''),
+    card('Неудачные входы', d.failures, 'за период', d.failures ? 'warn' : ''),
+    card('Изменения высокого риска', d.high_risk, 'за период', d.high_risk ? 'warn' : ''),
+    card('Пользователей', d.users, 'с активностью'),
+    card('Принято строк', (s.written || 0).toLocaleString('ru-RU'),
+      s.dropped ? 'потеряно: ' + s.dropped + ', ошибок записи: ' + s.write_errors : (s.queue ? 'в очереди на запись: ' + s.queue : 'потерь нет'), s.dropped ? 'bad' : ''),
+    card('Диск', fmtBytes(s.disk_bytes), s.days + ' дн., хранение ' + (s.retention_days || '∞'))
+  );
+
+  const gb = $('dash-gaps'); gb.textContent = '';
+  d.gaps.forEach(g => {
+    const tr = document.createElement('tr');
+    tr.append(td(fmtT(g.from), 't'), td(fmtT(g.to), 't'), td(fmtDur(g.sec), 'num'));
+    gb.appendChild(tr);
+  });
+  if (!d.gaps.length) emptyRow(gb, 3, 'Пропусков нет');
+  $('dash-gap-note').textContent = d.gap_sec
+    ? 'Суммарно ' + fmtDur(d.gap_sec) + '. Пропуск означает, что сборщик не получал строки дольше 45 с: обрыв связи, перезагрузка устройства или остановка сборщика.'
+    : 'За период пропусков не было.';
+
+  const cb = $('dash-crit'); cb.textContent = '';
+  d.critical.items.forEach(c => {
+    const tr = document.createElement('tr');
+    const sv = td(); sv.appendChild(sevBadge(c.sev));
+    tr.append(td(fmtT(c.ts), 't'), td(c.name, 'd'), sv, td(c.msg || c.raw, 'm'));
+    tr.title = c.raw;
+    cb.appendChild(tr);
+  });
+  if (!d.critical.items.length) emptyRow(cb, 4, 'Критических записей нет');
+  const byDev = (d.critical.by_device || []).map(x => x.name + ' (' + x.count + ')').join(', ');
+  const critCap = d.critical.capped ? ' Показаны за последние 7 дней: выбранный период больше, полный проход по сырым логам был бы слишком долгим.' : '';
+  $('dash-crit-note').textContent = (d.critical.total
+    ? 'Всего ' + d.critical.total + ' записей уровней emerg/alert/crit' + (byDev ? ': ' + byDev : '') + '. Показаны последние ' + d.critical.items.length + '.'
+    : 'За период записей уровней emerg/alert/crit (syslog 0-2) нет.') + critCap;
+
+  const ab = $('dash-alerts'); ab.textContent = '';
+  al.items.forEach(a => {
+    const tr = document.createElement('tr');
+    const sv = td(); sv.appendChild(riskBadge(a.severity));
+    const what = td();
+    const b = document.createElement('b'); b.textContent = a.title;
+    what.append(b);
+    if (a.detail) { what.append(document.createElement('br'), a.detail); }
+    const who = td([a.user, a.name].filter(Boolean).join(', '));
+    const evc = td();
+    const n = (a.event_ids || []).length;
+    if (n) {
+      const btn = document.createElement('button'); btn.textContent = 'показать (' + n + ')';
+      btn.onclick = async () => {
+        try {
+          const r = await api('/api/events?ids=' + encodeURIComponent(a.event_ids.join(',')));
+          evc.textContent = '';
+          r.events.forEach(e => {
+            const dv = document.createElement('div');
+            dv.style.fontSize = '12px';
+            dv.textContent = fmtT(e.ts) + ', ' + e.name + ', ' + e.user + ', ' + (e.cmd || KIND[e.kind] || e.kind);
+            dv.title = e.raw;
+            evc.appendChild(dv);
+          });
+        } catch (e) { evc.textContent = 'Ошибка: ' + e.message; }
+      };
+      evc.appendChild(btn);
+    }
+    tr.append(sv, td(fmtT(a.ts), 't'), who, what, evc);
+    ab.appendChild(tr);
+  });
+  if (!al.items.length) emptyRow(ab, 5, 'Отклонений от нормы не найдено');
+  $('dash-alert-note').textContent = al.total
+    ? (al.history_events
+      ? 'Показаны первые ' + al.items.length + ' из ' + al.total + ' (норма рассчитана по ' + al.history_events + ' событиям за 30 дней до периода).'
+      : 'Истории для нормы пока нет (за предыдущие 30 дней событий не было), поэтому показаны только абсолютные правила: первые ' + al.items.length + ' из ' + al.total + '.')
+    : 'Отклонений от нормы не найдено' + (al.history_events ? ' (норма построена по ' + al.history_events + ' событиям за 30 дней)' : ', истории для расчёта нормы пока нет') + '.';
+
+  $('status').textContent = 'Сводка обновлена ' + new Date().toLocaleTimeString('ru-RU');
+}
+
+/* ---------- ассистент ---------- */
+function showEv(ref) {
+  const r = $('evrow-' + ref); if (!r) return;
+  r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 2500);
+  const raw = $('evraw-' + ref); if (raw) raw.hidden = false;
+}
+function renderAnswer(el, text, onRef) {
+  el.textContent = '';
+  let last = 0; const re = /\[([^\]]+)\]/g; let m;
+  while ((m = re.exec(text))) {
+    el.append(text.slice(last, m.index)); last = re.lastIndex; el.append('[');
+    m[1].split(/\s*[,;]\s*/).forEach((t, i) => {
+      if (i) el.append(',');
+      const sp = document.createElement('span'); sp.textContent = t;
+      if (/^[EA]\d+$/.test(t)) { sp.className = 'ref'; sp.onclick = () => (onRef || showEv)(t); }
+      el.appendChild(sp);
+    });
+    el.append(']');
+  }
+  el.append(text.slice(last));
+}
+async function ask() {
+  const q = $('ask-q').value.trim(); if (!q) return;
+  $('ask-go').disabled = true;
+  $('ask-ans').hidden = false; $('ask-ans').textContent = 'Запрос выполняется. На CPU ответ модели может занять до нескольких минут.';
+  $('ask-warn').textContent = ''; $('ask-plan').textContent = ''; $('ask-ev').textContent = ''; $('ask-evbox').hidden = true;
+  let r;
+  try { r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) }); }
+  catch (e) { $('ask-ans').textContent = 'Ошибка: ' + e.message; $('ask-go').disabled = false; return; }
+  $('ask-go').disabled = false;
+  const p = r.plan;
+  $('ask-plan').textContent = 'Параметры запроса: ' + (p.user ? 'пользователь «' + p.user + '»' : 'все пользователи') + ', период с ' + new Date(p.from).toLocaleString('ru-RU') + ' по ' + new Date(p.to).toLocaleString('ru-RU') + ' (' + p.period + ')' + (p.device_names && p.device_names.length ? ', устройства: ' + p.device_names.join(', ') : '') + (p.text ? ', текст: «' + p.text + '»' : '') + (r.mode === 'llm' ? '' : ', режим: только факты');
+  (r.warnings || []).forEach(w => { const d = document.createElement('div'); d.textContent = 'Внимание: ' + w; $('ask-warn').appendChild(d); });
+  renderAnswer($('ask-ans'), r.answer);
+  const tb = $('ask-ev'); $('ask-evbox').hidden = !r.evidence.length;
+  r.evidence.forEach(e => {
+    const tr = document.createElement('tr'); tr.id = 'evrow-' + e.ref; tr.className = 'click';
+    const rf = td(); const b = document.createElement('b'); b.textContent = e.ref; rf.appendChild(b);
+    tr.append(rf, td(fmtT(e.ts), 't'), td(e.text));
+    const raw = document.createElement('tr'); raw.className = 'raw'; raw.id = 'evraw-' + e.ref; raw.hidden = true;
+    const rt = td((e.id ? '[' + e.id + '] ' : '') + (e.raw || '')); rt.colSpan = 3; raw.appendChild(rt);
+    tr.onclick = () => { raw.hidden = !raw.hidden; };
+    tb.append(tr, raw);
+  });
+}
+$('ask-go').onclick = ask;
+$('ask-q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ask(); };
+
+
+/* ---------- плавающий ассистент (чат с любой вкладки) ---------- */
+let chatBusy = false, chatLastQ = '';
+function chatOpen(open) {
+  $('chat-panel').hidden = !open;
+  if (open) $('chat-input').focus();
+  else $('chat-state').textContent = '';
+}
+function chatScroll() { const l = $('chat-log'); l.scrollTop = l.scrollHeight; }
+function chatMsg(role, text) {
+  const m = document.createElement('div');
+  m.className = 'msg ' + role;
+  if (text !== undefined) m.textContent = text;
+  $('chat-log').appendChild(m); chatScroll();
+  return m;
+}
+function chatShowRef(m, ref) {
+  const det = m._evidence; if (!det) return;
+  det.open = true;
+  const row = det.querySelector('tr[data-ref="' + ref + '"]');
+  if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2000); }
+}
+function chatRenderAnswer(r) {
+  const m = chatMsg('a');
+  const p = r.plan || {};
+  const meta = document.createElement('div');
+  meta.className = 'hint';
+  meta.style.margin = '0 0 6px';
+  meta.textContent = (p.user ? 'пользователь «' + p.user + '»' : 'все пользователи') +
+    ', период с ' + new Date(p.from).toLocaleString('ru-RU') + ' по ' + new Date(p.to).toLocaleString('ru-RU') +
+    (p.period ? ' (' + p.period + ')' : '') +
+    (p.device_names && p.device_names.length ? ', устройства: ' + p.device_names.join(', ') : '');
+  m.appendChild(meta);
+  const onRef = ref => chatShowRef(m, ref);
+  if (r.mode === 'llm') {
+    const body = document.createElement('div');
+    renderAnswer(body, r.answer, onRef);
+    m.appendChild(body);
+  } else {
+    const det = document.createElement('details');
+    const sum = document.createElement('summary'); sum.textContent = 'Показать факты из журнала';
+    const body = document.createElement('div');
+    renderAnswer(body, r.answer, onRef);
+    det.append(sum, body);
+    m.appendChild(det);
+  }
+  (r.warnings || []).forEach(w => {
+    const d = document.createElement('div'); d.className = 'warnline'; d.textContent = 'Внимание: ' + w; m.appendChild(d);
+  });
+  if (r.evidence && r.evidence.length) {
+    const det = document.createElement('details');
+    const sum = document.createElement('summary'); sum.textContent = 'Доказательства (' + r.evidence.length + ')';
+    det.appendChild(sum);
+    const tbl = document.createElement('table'); const tb = document.createElement('tbody');
+    r.evidence.forEach(e => {
+      const tr = document.createElement('tr'); tr.dataset.ref = e.ref;
+      const rf = td(); const b = document.createElement('b'); b.textContent = e.ref; rf.appendChild(b);
+      tr.append(rf, td(fmtT(e.ts), 't'), td(e.text));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb); det.appendChild(tbl); m.appendChild(det);
+    m._evidence = det;
+  }
+  chatScroll();
+}
+async function chatSend() {
+  const q = $('chat-input').value.trim();
+  if (!q || chatBusy) return;
+  $('chat-input').value = '';
+  $('chat-input').style.height = '';
+  chatBusy = true; chatLastQ = q;
+  chatMsg('u', q);
+  const pending = chatMsg('a', 'Запрос выполняется');
+  pending.classList.add('pending');
+  $('chat-state').textContent = 'выполняется';
+  let r;
+  try {
+    r = await api('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+  } catch (e) {
+    pending.classList.remove('pending');
+    pending.textContent = 'Ошибка: ' + e.message;
+    chatBusy = false; $('chat-state').textContent = '';
+    return;
+  }
+  pending.remove();
+  chatRenderAnswer(r);
+  chatBusy = false; $('chat-state').textContent = '';
+}
+$('chat-fab').onclick = () => chatOpen($('chat-panel').hidden);
+$('chat-close').onclick = () => chatOpen(false);
+$('chat-send').onclick = chatSend;
+$('chat-input').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chatSend(); }
+};
+$('chat-input').oninput = () => {
+  const t = $('chat-input');
+  t.style.height = 'auto';
+  t.style.height = Math.min(t.scrollHeight, 110) + 'px';
+};
+$('chat-clear').onclick = () => {
+  if (chatBusy) return;
+  $('chat-log').textContent = '';
+  chatMsg('a', 'Задайте вопрос о действиях пользователей или изменениях конфигурации. Ссылки [E1] в ответе ведут к исходным записям.');
+};
+$('chat-expand').onclick = () => {
+  const q = chatLastQ || $('chat-input').value.trim();
+  setTab('ask');
+  if (q) $('ask-q').value = q;
+  $('ask-q').focus();
+};
+
+
+/* ---------- локальная модель ---------- */
+let llmSt = null, llmTimer = null, llmSel = '', llmExpanded = null;
+const fmtB = n => n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' ГБ' : n >= 1048576 ? (n / 1048576).toFixed(0) + ' МБ' : n >= 1024 ? (n / 1024).toFixed(0) + ' КБ' : n + ' Б';
+let llmFlash = '', llmFlashUntil = 0;
+function llmMsg(text) { llmFlash = text; llmFlashUntil = Date.now() + 25000; if (llmSt) renderLLM(); }
+async function llmCall(path, body, method) {
+  const del = method === 'DELETE';
+  const r = await fetch(path, { method: method || 'POST', headers: del ? { 'X-Requested-With': 'mtlog' } : { 'Content-Type': 'application/json' }, body: (del || body === undefined) ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()).trim() || ('HTTP ' + r.status));
+}
+async function llmRefresh() {
+  try { llmSt = await api('/api/llm'); } catch (e) { return; }
+  renderLLM();
+  const busy = (llmSt.job && llmSt.job.state === 'running') || llmSt.server.state === 'starting';
+  clearTimeout(llmTimer);
+  if (tab === 'ask') llmTimer = setTimeout(llmRefresh, busy ? 1000 : 8000);
+}
+function renderLLM() {
+  const s = llmSt, j = s.job, sv = s.server, running = !!(j && j.state === 'running');
+  const sel = s.models.find(m => m.id === llmSel) || s.models.find(m => m.recommended) || s.models[0];
+  if (sel) llmSel = sel.id;
+  const ready = sv.state === 'ready', starting = sv.state === 'starting';
+  $('llm-state').textContent = ready ? 'работает: ' + sv.model + (sv.ctx ? ', окно ' + sv.ctx + ' токенов' : '') : starting ? 'запускается: ' + sv.model + ' (загрузка в память может занять несколько минут)' :
+    sv.state === 'crashed' ? 'остановлена с ошибкой' : (s.runtime && (s.models.some(m => m.installed) || (s.local || []).length)) ? 'установлена, остановлена' : 'не установлена';
+  if (llmExpanded === null) llmExpanded = !ready;
+  if (running || sv.state === 'crashed') llmExpanded = true;
+  $('llm-body').hidden = !llmExpanded;
+  $('llm-toggle').textContent = llmExpanded ? 'Свернуть' : 'Настроить';
+
+  const box = $('llm-models');
+  if (!box.dataset.sig || box.dataset.sig !== JSON.stringify([s.models.map(m => [m.id, m.installed]), llmSel, running])) {
+    box.dataset.sig = JSON.stringify([s.models.map(m => [m.id, m.installed]), llmSel, running]);
+    box.textContent = '';
+    s.models.forEach(m => {
+      const c = document.createElement('div'); c.className = 'mcard' + (m.id === llmSel ? ' sel' : '');
+      const rb = document.createElement('input'); rb.type = 'radio'; rb.name = 'llmmodel'; rb.checked = m.id === llmSel; rb.disabled = running;
+      const t = document.createElement('div');
+      const h = document.createElement('div'); const b = document.createElement('b'); b.textContent = m.title; h.appendChild(b);
+      const add = (txt, cls) => { const sp = document.createElement('span'); sp.className = 'badge' + (cls ? ' ' + cls : ''); sp.textContent = txt; h.appendChild(sp); };
+      if (m.recommended) add('рекомендуется для этого ПК');
+      if (m.installed) add('скачана, ' + fmtB(m.bytes));
+      if (!m.enough_ram) add('может не хватить RAM', 'w');
+      const d = document.createElement('small'); d.textContent = m.note + ' Размер около ' + m.size_gb + ' ГБ, нужно RAM от ' + m.min_ram_gb + ' ГБ. Лицензия: ' + m.license + '.';
+      t.append(h, d);
+      if (m.installed) { const del = document.createElement('a'); del.href = '#'; del.textContent = ' удалить файл'; del.onclick = async ev => { ev.preventDefault(); ev.stopPropagation(); if (!confirm('Удалить файл модели с диска?')) return; try { await llmCall('/api/llm/models/' + encodeURIComponent(m.file), undefined, 'DELETE'); } catch (e) { llmMsg('Ошибка: ' + e.message); } llmRefresh(); }; t.append(' ', del); }
+      c.append(rb, t); c.onclick = () => { if (!running) { llmSel = m.id; box.dataset.sig = ''; renderLLM(); } };
+      box.appendChild(c);
+    });
+  }
+  const vs = $('llm-variant');
+  if (vs.dataset.sig !== s.variants.join()) {
+    vs.dataset.sig = s.variants.join(); vs.textContent = '';
+    s.variants.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v === 'cpu' ? 'CPU (универсально)' : 'Vulkan (для видеокарты)'; vs.appendChild(o); });
+    vs.value = s.variants.includes(s.config.variant) ? s.config.variant : s.variants[0];
+  }
+  if (document.activeElement !== $('llm-threads')) $('llm-threads').value = s.config.threads;
+  if (document.activeElement !== $('llm-ctx')) $('llm-ctx').value = s.config.ctx;
+  if (document.activeElement !== $('llm-auto')) $('llm-auto').checked = s.config.autostart;
+
+  const have = s.runtime && sel && sel.installed;
+  const live = ready || starting;
+  $('llm-install').style.display = (!have && !running && !live) ? '' : 'none';
+  $('llm-start').style.display = (have && !running && !live) ? '' : 'none';
+  $('llm-stop').style.display = live ? '' : 'none';
+  $('llm-cancel').style.display = running ? '' : 'none';
+  $('llm-variant').disabled = running || live;
+
+  $('llm-prog').hidden = !running;
+  if (running) {
+    $('llm-bar').max = j.total || 1; $('llm-bar').value = j.total ? j.done : 0;
+    if (!j.total) $('llm-bar').removeAttribute('value');
+    $('llm-progtxt').textContent = j.step + (j.total ? ', ' + fmtB(j.done) + ' из ' + fmtB(j.total) + (j.speed_bps ? ', ' + fmtB(j.speed_bps) + '/с' : '') : '');
+  }
+  let note = '';
+  if (j && j.state === 'error') note = 'Ошибка: ' + j.err;
+  else if (j && j.state === 'canceled') note = j.err;
+  else if (j && j.state === 'done' && j.note) note = j.note;
+  if (sv.err) note += (note ? '\n' : '') + 'Ошибка: ' + sv.err;
+  if (s.ram_gb) note += (note ? '\n' : '') + 'Оперативной памяти на сервере: ' + s.ram_gb.toFixed(1) + ' ГБ, ' + s.os + '/' + s.arch;
+  const stale = live && sv.ctx && sv.ctx !== s.config.ctx;
+  const parts = [];
+  if (llmFlash && Date.now() < llmFlashUntil) parts.push(llmFlash);
+  if (stale) parts.push('Модель сейчас работает с окном ' + sv.ctx + ' токенов. Сохранённое значение ' + s.config.ctx + ' применится после перезапуска модели.');
+  if (note) parts.push(note);
+  $('llm-note').style.whiteSpace = 'pre-wrap'; $('llm-note').textContent = parts.join('\n');
+  $('llm-restart').style.display = stale ? '' : 'none';
+  const lc = $('llm-local'); lc.textContent = '';
+  if ((s.local || []).length) {
+    lc.append('Свои модели (.gguf в data/llm/models): ');
+    s.local.forEach(f => { const b = document.createElement('button'); b.textContent = f.file + ' (' + fmtB(f.bytes) + ')'; b.disabled = !s.runtime || live || running; b.style.marginRight = '6px';
+      b.onclick = async () => { try { await llmCall('/api/llm/start', { file: f.file }); } catch (e) { llmMsg('Ошибка: ' + e.message); } llmRefresh(); }; lc.appendChild(b); });
+  }
+}
+$('llm-toggle').onclick = () => { llmExpanded = !llmExpanded; renderLLM(); };
+$('llm-install').onclick = async () => {
+  const s = llmSt, mod = s.models.find(m => m.id === llmSel), variant = $('llm-variant').value; if (!mod) return;
+  const need = [];
+  if (!s.runtime || s.runtime.variant !== variant) need.push('- github.com/ggml-org/llama.cpp: программа llama-server (десятки или сотни МБ)');
+  if (!mod.installed) need.push('- huggingface.co/' + mod.repo + ': модель, около ' + mod.size_gb + ' ГБ');
+  if (!confirm('Сервер подключится к интернету и скачает:\n' + need.join('\n') + '\n\nЛоги при этом никуда не отправляются. Перед запуском проверяется контрольная сумма. Продолжить?')) return;
+  try { await llmCall('/api/llm/install', { model: mod.id, variant, start: true }); } catch (e) { llmMsg('Ошибка: ' + e.message); return; }
+  llmRefresh();
+};
+$('llm-start').onclick = async () => { const m = llmSt.models.find(x => x.id === llmSel); try { await llmCall('/api/llm/start', { file: m.file }); } catch (e) { llmMsg('Ошибка: ' + e.message); } llmRefresh(); };
+$('llm-stop').onclick = async () => { try { await llmCall('/api/llm/stop', {}); } catch (e) {} llmRefresh(); };
+$('llm-cancel').onclick = async () => { try { await llmCall('/api/llm/cancel', {}); } catch (e) {} setTimeout(llmRefresh, 500); };
+$('llm-save').onclick = async () => {
+  const threads = +$('llm-threads').value, ctx = +$('llm-ctx').value;
+  if (!(ctx >= 1024 && ctx <= 131072)) { llmMsg('Контекст должен быть от 1024 до 131072 токенов'); return; }
+  if (!(threads >= 1 && threads <= 256)) { llmMsg('Потоков CPU должно быть от 1 до 256'); return; }
+  try { await llmCall('/api/llm/config', { threads, ctx, autostart: $('llm-auto').checked }); }
+  catch (e) { llmMsg('Ошибка сохранения: ' + e.message); return; }
+  await llmRefresh();
+  const sv = llmSt && llmSt.server, live = sv && (sv.state === 'ready' || sv.state === 'starting');
+  llmMsg(live && sv.ctx && sv.ctx !== ctx ? 'Настройки сохранены.' : 'Настройки сохранены, применятся при запуске модели.');
+};
+$('llm-restart').onclick = async () => {
+  const file = (llmSt.config && llmSt.config.model) || (llmSt.server && llmSt.server.model);
+  if (!file) return;
+  $('llm-restart').disabled = true;
+  try {
+    await llmCall('/api/llm/stop', {});
+    await llmCall('/api/llm/start', { file });
+    llmMsg('Модель перезапущена с новыми настройками. Загрузка в память может занять несколько минут.');
+  } catch (e) { llmMsg('Ошибка: ' + e.message); }
+  $('llm-restart').disabled = false; llmRefresh();
+};
+
+/* ---------- мастер-пароль ---------- */
+let authState = null;
+async function authInit() {
+  try { authState = await api('/api/auth'); } catch (e) { return; }
+  renderAuth();
+}
+function showAuthNote(on) {
+  const n = $('auth-note');
+  if (!on) { n.hidden = true; return; }
+  n.textContent = '';
+  const sp = document.createElement('span');
+  sp.textContent = 'Интерфейс открыт без пароля: с других компьютеров локальной сети вход закрыт.';
+  const b = document.createElement('button'); b.textContent = 'Задать мастер-пароль'; b.onclick = openPwdDlg;
+  const x = document.createElement('button'); x.className = 'x'; x.append(ico('close')); x.title = 'Скрыть'; x.setAttribute('aria-label', 'Скрыть'); x.onclick = () => n.hidden = true;
+  n.append(sp, b, x);
+  n.hidden = false;
+}
+function renderAuth() {
+  const box = $('authbox'); box.textContent = '';
+  if (!authState) return;
+  if (!authState.enabled) {
+    if (authState.setup_allowed) {
+      const b = document.createElement('button');
+      b.append(ico('lock'), ' Задать пароль');
+      b.title = 'Открыть вход в интерфейс из локальной сети по общему мастер-паролю';
+      b.onclick = openPwdDlg;
+      box.appendChild(b);
+      showAuthNote(true);
+    }
+    return;
+  }
+  showAuthNote(false);
+  const chip = document.createElement('span');
+  chip.className = 'auth-chip'; chip.append(ico('lock'), ' защищено');
+  chip.title = 'Вход в интерфейс защищён мастер-паролем';
+  const ch = document.createElement('button');
+  ch.textContent = 'Пароль'; ch.title = 'Сменить мастер-пароль'; ch.onclick = openPwdDlg;
+  const out = document.createElement('button');
+  out.textContent = 'Выйти'; out.title = 'Завершить сессию'; out.onclick = authLogout;
+  box.append(chip, ch, out);
+}
+function openPwdDlg() {
+  const enabled = !!(authState && authState.enabled);
+  $('pwd-title').textContent = enabled ? 'Сменить мастер-пароль' : 'Мастер-пароль';
+  $('pwd-hint').textContent = enabled
+    ? 'После смены пароля остальные открытые сессии завершатся, текущая останется.'
+    : 'Пароль нужен для входа в интерфейс с других компьютеров локальной сети. Минимум 8 символов.';
+  $('pwd-ok').textContent = enabled ? 'Сменить' : 'Задать';
+  $('pwd1').value = ''; $('pwd2').value = ''; $('pwd-err').textContent = '';
+  if (!$('pwd-dlg').open) $('pwd-dlg').showModal();
+  $('pwd1').focus();
+}
+$('pwd-cancel').onclick = () => $('pwd-dlg').close();
+$('pwd-form').onsubmit = async e => {
+  e.preventDefault();
+  const enabled = !!(authState && authState.enabled);
+  const p1 = $('pwd1').value, p2 = $('pwd2').value;
+  $('pwd-err').textContent = '';
+  if ([...p1].length < 8) { $('pwd-err').textContent = 'Пароль должен быть не короче 8 символов'; return; }
+  if (p1 !== p2) { $('pwd-err').textContent = 'Пароли не совпадают'; return; }
+  $('pwd-ok').disabled = true;
+  try {
+    const r = await fetch(enabled ? '/api/auth/password' : '/api/auth/setup', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: p1 })
+    });
+    if (!r.ok) { $('pwd-err').textContent = (await r.text()).trim() || ('HTTP ' + r.status); return; }
+    $('pwd-dlg').close();
+    await authInit();
+    $('status').textContent = enabled ? 'Мастер-пароль изменён' : 'Мастер-пароль задан: вход из локальной сети открыт';
+  } catch (err) {
+    $('pwd-err').textContent = 'Ошибка сети: ' + err.message;
+  } finally {
+    $('pwd-ok').disabled = false;
+  }
+};
+async function authLogout() {
+  try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+  location.href = '/login';
+}
+
+/* ---------- подвал ---------- */
+function fmtBytes(n) {
+  const u = ['Б','КБ','МБ','ГБ','ТБ']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return n.toFixed(i ? 1 : 0) + ' ' + u[i];
+}
+async function loadFoot() {
+  try {
+    const [s, g] = await Promise.all([api('/api/stats'), api('/api/gaps?range=7d')]);
+    const foot = $('foot'); foot.textContent = '';
+    const add = (txt, bad, title) => { const sp = document.createElement('span'); sp.textContent = txt; if (bad) sp.className = 'bad'; if (title) sp.title = title; foot.appendChild(sp); };
+    add('Устройств: ' + s.online + ' онлайн / ' + s.devices);
+    add('Принято: ' + s.written.toLocaleString('ru-RU'));
+    add('Потеряно: ' + s.dropped, s.dropped > 0);
+    if (s.rejected_unknown) add('Отклонено неизвестных: ' + s.rejected_unknown, true);
+    add('Диск: ' + fmtBytes(s.disk_bytes) + ', ' + s.days + ' дн. (хранение ' + (s.retention_days || '∞') + ')');
+    if (s.seal_head) add('Печать: ' + s.seal_head.day + ' ' + s.seal_head.hash.slice(0, 12) + '…', false, 'Голова цепочки печатей (целостность журнала). Полный хэш: ' + s.seal_head.hash + '\nЗапишите его вне сервера, чтобы потом доказать, что журнал не менялся.');
+    else add('Печать: ещё нет закрытых дней', false, 'Печати создаются для закрытых суток (после полуночи UTC + 10 минут)');
+    add('Модель: ' + (s.llm ? 'подключена' : 'не подключена'));
+    add('Пропуски сбора за 7 дней: ' + g.length, g.length > 0,
+      g.map(x => new Date(x.from).toLocaleString('ru-RU') + ' → ' + new Date(x.to).toLocaleString('ru-RU')).join('\n'));
+  } catch (e) {}
+}
+
+(async () => {
+  try { const v = localStorage.getItem('mtlog.live'); $('live').checked = v === null ? true : v === '1'; }
+  catch (e) { $('live').checked = true; }
+  await authInit();
+  await loadDevices();
+  await load(true);
+  applyLive();
+  loadFoot();
+  setInterval(loadDevices, 10000);
+  setInterval(loadFoot, 10000);
+})();
+</script>
+</body>
+</html>

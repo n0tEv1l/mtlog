@@ -1,0 +1,26 @@
+1795839877297673100	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*8 = /system logging add action=mtlog topics=system)
+1795839877310661000	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*9 = /system logging add action=mtlog topics=account)
+1795839877324569700	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*A = /system logging add action=mtlog topics=info)
+1795839877338224600	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*B = /system logging add action=mtlog topics=warning)
+1795839877352614100	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*C = /system logging add action=mtlog topics=error)
+1795839878415790000	6	system,info log rule added by tcp-msg(winbox):admin@192.168.0.2/terminal (*D = /system logging add action=mtlog topics=critical)
+1795839942943921300	6	system,info hotspot server server1 added by tcp-msg(winbox):admin@192.168.0.2 (*1 = /ip hotspot add addresses-per-mac=2 disabled=no idle-timeout=5m interface=ether1 keepalive-timeout=none login-timeout=none name=server1 profile=default)
+1795839968701138900	6	system,info hotspot server server1 removed by tcp-msg(winbox):admin@192.168.0.2 (/ip hotspot remove *1)
+1795839972136289700	6	system,info,account user admin logged in from 192.168.0.2 via winbox
+1795840127231323000	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840127250158500	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840127251210300	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840131531553500	2	system,error,critical login failure for user ntvl from 192.168.0.2 via winbox
+1795840136411204400	2	system,error,critical login failure for user ntvl from 192.168.0.2 via winbox
+1795840142731375300	6	system,info,account user admin logged in from 192.168.0.2 via winbox
+1795840143102369400	6	system,info,account user admin logged in from 192.168.0.2 via winbox
+1795840143119829800	6	system,info,account user admin logged in from 192.168.0.2 via winbox
+1795840158361045600	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840158382937700	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840158383703700	6	system,info,account user admin logged out from 192.168.0.2 via winbox
+1795840166920989100	6	system,info,account user notEvil logged in from 192.168.0.2 via winbox
+1795840167310844300	6	system,info,account user notEvil logged in from 192.168.0.2 via winbox
+1795840167374485200	6	system,info,account user notEvil logged in from 192.168.0.2 via winbox
+1795840171029949000	6	system,info,account user notEvil logged in from 192.168.0.2 via winbox
+1795840429225143300	6	system,info filter rule changed by tcp-msg(winbox):notEvil@192.168.0.2 (/ip firewall filter set *3 disabled=yes)
+1795840430225584600	6	system,info filter rule changed by tcp-msg(winbox):notEvil@192.168.0.2 (/ip firewall filter set *3 disabled=no)
